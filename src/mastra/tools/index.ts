@@ -92,6 +92,12 @@ export {
   openSubscriptionPortalTool,
 } from "./subscriptions-tools.js";
 export {
+  intentTools,
+  getMyUpcomingEventsTool,
+  getEventOrganizerTool,
+  getMyEventDetailsTool,
+} from "./intent-tools.js";
+export {
   auditAdminTools,
   listOrgAuditTool,
   listPlatformAuditTool,
