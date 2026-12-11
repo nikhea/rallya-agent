@@ -11,6 +11,7 @@ import {
   subscriptionTools,
   authTools,
   auditAdminTools,
+  intentTools,
 } from "../tools/index.js";
 
 /**
@@ -57,6 +58,7 @@ export const rallyaToolSearch = new ToolSearchProcessor({
     ...subscriptionTools,
     ...authTools,
     ...auditAdminTools,
+    ...intentTools,
   },
   search: {
     topK: 5,

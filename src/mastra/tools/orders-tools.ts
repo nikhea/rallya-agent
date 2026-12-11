@@ -6,7 +6,8 @@ import { orderSchema, pageSchema } from "../utils/rallya-schemas.js";
 export const createOrderTool = createTool({
   id: "rallya-create-order",
   description:
-    "Create an order for a ticket type — the first step of buying tickets. Free orders (priceCents 0) confirm immediately; priced orders enter PENDING_PAYMENT and need the Stripe checkout tool to complete payment. " +
+    "Create an order for a ticket type — the first step of buying tickets. CALL AT MOST ONCE per purchase request: if you already received an order id this turn (any status), STOP and present it instead of calling again. " +
+    "Free orders (priceCents 0) confirm immediately; priced orders enter PENDING_PAYMENT and need the Stripe checkout tool to complete payment. " +
     "An idempotency key is auto-generated when omitted; pass your own when retrying to avoid duplicate orders. " +
     "Returns the order with its id, status, price, and expiry. Check the ticket's remaining and maxPerOrder first to avoid rejections. " +
     "The event must be given as UUID — slugs are rejected on this route.",

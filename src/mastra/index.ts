@@ -1,4 +1,5 @@
 import { Mastra } from "@mastra/core/mastra";
+import { chatRoute } from "@mastra/ai-sdk";
 import { PinoLogger } from "@mastra/loggers";
 import { LibSQLStore } from "@mastra/libsql";
 import { DuckDBStore } from "@mastra/duckdb";
@@ -22,7 +23,7 @@ import {
 } from "./scorers/weather-scorer";
 import { weatherTool } from "./tools/weather-tool";
 import { rallyaMcpServer } from "./mcp/rallya-mcp-server.js";
-import { rallyaAuthMiddleware } from "./utils/request-context.js";
+import { rallyaAuthMiddleware, requireRallyaIdentity } from "./utils/request-context.js";
 import { rallyaAuthRoutes } from "./routes/rallya-auth.js";
 import { evalCheckScorers } from "./evals/index.js";
 import { rallyaScorers } from "./evals/scorers/rallya-scorers.js";
@@ -38,6 +39,7 @@ import {
   subscriptionTools,
   authTools,
   auditAdminTools,
+  intentTools,
 } from "./tools/index";
 import {
   rallyaSalesCode,
@@ -78,6 +80,7 @@ export const mastra = new Mastra({
     ...subscriptionTools,
     ...authTools,
     ...auditAdminTools,
+    ...intentTools,
     rallya_sales_code: rallyaSalesCode.tool,
     rallya_door_code: rallyaDoorCode.tool,
     rallya_manage_code: rallyaManageCode.tool,
@@ -95,11 +98,42 @@ export const mastra = new Mastra({
     auth: new MastraJwtAuth({
       secret: jwtSecret,
     }),
+    // Browser frontend origin(s). Comma-separated FRONTEND_ORIGIN supports
+    // both local and LAN dev URLs. Explicit allowHeaders so the AI SDK
+    // transport preflight passes with Authorization + Rallya identity headers.
+    cors: {
+      origin: (process.env.FRONTEND_ORIGIN ?? "http://localhost:3000")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean),
+      allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+      allowHeaders: [
+        "Content-Type",
+        "Authorization",
+        "X-Rallya-Access-Token",
+        "X-Rallya-Refresh-Token",
+        "X-Rallya-Api-Key",
+      ],
+      credentials: true,
+    },
     // Two layers: MastraJwtAuth gates `Authorization: Bearer <mastra-jwt>`
     // at the edge; rallyaAuthMiddleware resolves per-request Rallya identity
     // from `X-Rallya-*` headers into request context (never `Authorization`).
     middleware: [{ path: "/api/*", handler: rallyaAuthMiddleware }],
-    apiRoutes: rallyaAuthRoutes,
+    apiRoutes: [
+      ...rallyaAuthRoutes,
+      {
+        // Gated by Rallya identity (route middleware below), not the operator
+        // JWT: browsers can't mint HS256 tokens, so the chat route opts out of
+        // edge auth. `requireRallyaIdentity` 401s anonymous callers where the
+        // shared middleware would fall through. Everything under /api/*
+        // stays operator-gated.
+        // `version: "v7"` must match the frontend's `ai` v7 stream contract.
+        ...chatRoute({ path: "/chat/:agentId", version: "v7" }),
+        requiresAuth: false,
+        middleware: [requireRallyaIdentity],
+      },
+    ],
   },
   storage: process.env.DATABASE_URL
     ? // Production: single Postgres handles memory, threads, workflows,

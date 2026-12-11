@@ -146,6 +146,26 @@ export async function verifyRallyaApiKey(apiKey: string): Promise<{ userId: stri
 }
 
 /**
+ * Gate for browser-facing routes (e.g. the AI SDK chat route): requires a
+ * Rallya credential where `rallyaAuthMiddleware` alone would fall through.
+ * Present-but-invalid credentials still 401 via the shared middleware —
+ * this only rejects the missing-credential case so anonymous callers can't
+ * burn LLM budget on public routes.
+ */
+export async function requireRallyaIdentity(c: any, next: () => Promise<void>): Promise<Response | void> {
+  const apiKey = c.req.header(RALLYA_API_KEY_HEADER);
+  const accessToken = c.req.header(RALLYA_ACCESS_TOKEN_HEADER) ?? undefined;
+  if (!apiKey && !accessToken) {
+    return c.json(
+      { error: "unauthorized", message: "Rallya sign-in required." },
+      401,
+    );
+  }
+  // Propagate the inner result: it returns a 401 Response for
+  // present-but-invalid credentials instead of calling next().
+  return rallyaAuthMiddleware(c, next);
+}
+/**
  * Hono middleware: Rallya identity for `/api/*`.
  *
  * Reads ONLY the dedicated `X-Rallya-*` headers — `Authorization` belongs

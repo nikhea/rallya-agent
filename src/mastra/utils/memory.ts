@@ -21,6 +21,11 @@ import { Memory } from "@mastra/memory";
  *
  * The Observer/Reflector model is overridable via RALLYA_MEMORY_MODEL
  * (any `provider/model` id); it needs its own provider key.
+ *
+ * Thread titles are generated server-side (`generateTitle`): after the first
+ * exchange Mastra summarizes the thread into a short title and persists it.
+ * The title model is overridable via RALLYA_TITLE_MODEL — small/cheap is
+ * fine, classification-style work only.
  */
 export const rallyaMemory = new Memory({
   options: {
@@ -29,6 +34,14 @@ export const rallyaMemory = new Memory({
     // past maxTokens, oldest remembered messages drop in 2k chunks
     // (chunked removal keeps the prompt prefix cache-stable).
     messageHistory: { maxTokens: 8_000, atMaxRemoveTokens: 2_000 },
+    // Server-side thread titles: summarized after the first exchange and
+    // persisted on the thread. `emitEvent` also pushes a transient
+    // `data-thread-title` chunk on the run stream so the web client can
+    // rename the sidebar row live instead of polling.
+    generateTitle: {
+      model: process.env.RALLYA_TITLE_MODEL ?? "openrouter/google/gemma-4-31b-it:free",
+      emitEvent: true,
+    },
     observationalMemory: {
       scope: "thread",
       model: process.env.RALLYA_MEMORY_MODEL ?? "nvidia/meta/muse-glimmer-30b",
