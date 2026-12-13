@@ -5,11 +5,11 @@
  * Why not `MastraEvalsReporter` from `@mastra/evals/vitest`? That module
  * calls `expect.extend()` at import time, which crashes when vitest loads
  * it from the config file (main process, not a worker). This reporter only
- * uses type-only `vitest` imports (erased at bundle time) and reads the
+ * uses type-only `vitest/node` imports (erased at bundle time) and reads the
  * documented meta shape, so the config loads cleanly. The official setup
  * file (`@mastra/evals/vitest/setup`) still runs in workers and is kept.
  */
-import type { Reporter, File, Task } from "vitest";
+import type { Reporter, TestCase, TestModule } from "vitest/node";
 
 interface GateResult {
   id: string;
@@ -23,27 +23,21 @@ interface EvalMeta {
   gateResults?: GateResult[];
 }
 
-function* walk(tasks: Task[]): Generator<Task> {
-  for (const t of tasks) {
-    yield t;
-    const children = (t as { tasks?: Task[] }).tasks;
-    if (Array.isArray(children)) yield* walk(children);
-  }
+function allTests(module: TestModule): Generator<TestCase> {
+  return module.children.allTests();
 }
 
 export class EvalScoreReporter implements Reporter {
-  onFinished(files: File[] = []) {
+  onTestRunEnd(testModules: ReadonlyArray<TestModule> = []) {
     let total = 0;
     let failed = 0;
     const lines: string[] = ["", "Eval scores"];
-    for (const f of files) {
-      for (const t of walk(f.tasks)) {
-        const meta = (t.meta as Record<string, unknown> | undefined)?.mastraEval as
-          | EvalMeta
-          | undefined;
+    for (const module of testModules) {
+      for (const t of allTests(module)) {
+        const meta = t.meta()?.mastraEval as EvalMeta | undefined;
         if (!meta) continue;
         total++;
-        const ok = t.result?.state === "pass";
+        const ok = t.result().state === "passed";
         if (!ok) failed++;
         lines.push(`${ok ? "✓" : "✗"} ${t.name}${meta.verdict ? `  verdict=${meta.verdict}` : ""}`);
         for (const g of meta.gateResults ?? []) {
