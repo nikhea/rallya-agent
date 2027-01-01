@@ -25,7 +25,8 @@
     "test:evals": "vitest run"
   },
   "dependencies": {
-    "@mastra/ai-sdk": "^1.12.3",
+    "@ai-sdk/react": "^4.0.219",
+    "@mastra/ai-sdk": "^1.12.4",
     "@mastra/auth": "^1.2.2",
     "@mastra/core": "^1.89.0",
     "@mastra/duckdb": "^1.19.4",
@@ -38,6 +39,7 @@
     "@mastra/pg": "^1.40.1",
     "@mastra/quickjs": "^0.2.0",
     "@rallya/sdk": "^0.2.0",
+    "ai": "^7.1.23",
     "zod": "^4.6.7"
   }
 }
